@@ -1,4 +1,5 @@
 name: Channel stats
+# Schedule re-registered on 2026-12-11
 
 on:
   schedule:
