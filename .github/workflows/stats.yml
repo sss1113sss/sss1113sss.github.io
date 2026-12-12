@@ -86,14 +86,15 @@ jobs:
           now = datetime.now(timezone.utc)
           if os.path.exists(path):
               prev = json.load(open(path))
-              old = prev.get("updated", "2000-01-01T00:00:00Z") if "outliers" in prev else "2000-01-01T00:00:00Z"
+              old = prev.get("updated", "2000-01-01T00:00:00Z") if "outliers" in prev and "habits" in prev.get("rubrics", {}) else "2000-01-01T00:00:00Z"
               if now - datetime.strptime(old, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) < timedelta(hours=20):
                   raise SystemExit("viral.json is fresh")
           key = os.environ["YT_API_KEY"]
-          terms = {"space": "space facts", "animals": "animal facts", "ocean": "deep ocean facts",
-                   "science": "science facts explained", "body": "human body facts",
-                   "history": "history facts", "inventions": "invention history facts",
-                   "wonders": "amazing places on earth", "mysteries": "unsolved mysteries"}
+          terms = {"habits": "everyday habits you do wrong", "labels": "product label trick",
+                   "marketing": "marketing tricks psychology", "food": "food myths debunked",
+                   "body": "body myths debunked", "money": "money traps everyday",
+                   "mind": "psychology tricks daily life",
+                   "origins": "surprising origin of everyday things", "tech": "tech myths debunked"}
 
           def api(p, **params):
               params["key"] = key
