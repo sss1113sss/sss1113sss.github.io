@@ -85,7 +85,8 @@ jobs:
           path = "stats/viral.json"
           now = datetime.now(timezone.utc)
           if os.path.exists(path):
-              old = json.load(open(path)).get("updated", "2000-01-01T00:00:00Z")
+              prev = json.load(open(path))
+              old = prev.get("updated", "2000-01-01T00:00:00Z") if "outliers" in prev else "2000-01-01T00:00:00Z"
               if now - datetime.strptime(old, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) < timedelta(hours=20):
                   raise SystemExit("viral.json is fresh")
           key = os.environ["YT_API_KEY"]
@@ -101,7 +102,7 @@ jobs:
                   return json.load(r)
 
           since = (now - timedelta(days=730)).strftime("%Y-%m-%dT%H:%M:%SZ")
-          out = {}
+          out, outliers = {}, {}
           for rubric, term in terms.items():
               found = api("search", part="id", q=f"{term} #shorts", type="video", videoDuration="short",
                           order="viewCount", relevanceLanguage="en", publishedAfter=since, maxResults=25)
@@ -114,9 +115,31 @@ jobs:
                           rows.append((n, v["snippet"]["title"]))
               rows.sort(reverse=True)
               out[rubric] = [f"{t} — {n / 1e6:.1f}M views" for n, t in rows[:10]]
-          json.dump({"updated": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "rubrics": out},
+
+              # Small channels that blew up lately: views far above their subscriber count.
+              recent_since = (now - timedelta(days=60)).strftime("%Y-%m-%dT%H:%M:%SZ")
+              found = api("search", part="id", q=f"{term} #shorts", type="video", videoDuration="short",
+                          order="viewCount", relevanceLanguage="en", publishedAfter=recent_since, maxResults=50)
+              ids = [i["id"]["videoId"] for i in found.get("items", []) if i.get("id", {}).get("videoId")]
+              vids = api("videos", part="snippet,statistics", id=",".join(ids)).get("items", []) if ids else []
+              chans = list({v["snippet"]["channelId"] for v in vids})
+              subs = {}
+              for i in range(0, len(chans), 50):
+                  for c in api("channels", part="statistics", id=",".join(chans[i:i + 50])).get("items", []):
+                      if not c["statistics"].get("hiddenSubscriberCount"):
+                          subs[c["id"]] = int(c["statistics"].get("subscriberCount", 0))
+              small = []
+              for v in vids:
+                  n = int(v.get("statistics", {}).get("viewCount", 0))
+                  s_ = subs.get(v["snippet"]["channelId"])
+                  if s_ is not None and s_ < 200_000 and n >= 300_000 and n >= 5 * max(s_, 1):
+                      small.append((n / max(s_, 1), n, s_, v["snippet"]["title"]))
+              small.sort(reverse=True)
+              outliers[rubric] = [f"{t} — {n / 1e6:.1f}M views on a channel with {s_:,} subscribers"
+                                  for _, n, s_, t in small[:8]]
+          json.dump({"updated": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "rubrics": out, "outliers": outliers},
                     open(path, "w"), indent=2, ensure_ascii=False)
-          print({k: len(v) for k, v in out.items()})
+          print({k: len(v) for k, v in out.items()}, {k: len(v) for k, v in outliers.items()})
           EOF
 
       - name: Save
