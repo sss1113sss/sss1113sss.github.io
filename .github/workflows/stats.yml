@@ -73,6 +73,52 @@ jobs:
           print(json.dumps({k: snap[k] for k in ("updated", "subscribers", "views", "videos")}))
           EOF
 
+      - name: Viral ideas for the agent (once a day)
+        continue-on-error: true
+        env:
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, urllib.parse, urllib.request
+          from datetime import datetime, timedelta, timezone
+
+          path = "stats/viral.json"
+          now = datetime.now(timezone.utc)
+          if os.path.exists(path):
+              old = json.load(open(path)).get("updated", "2000-01-01T00:00:00Z")
+              if now - datetime.strptime(old, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) < timedelta(hours=20):
+                  raise SystemExit("viral.json is fresh")
+          key = os.environ["YT_API_KEY"]
+          terms = {"space": "space facts", "animals": "animal facts", "ocean": "deep ocean facts",
+                   "science": "science facts explained", "body": "human body facts",
+                   "history": "history facts", "inventions": "invention history facts",
+                   "wonders": "amazing places on earth", "mysteries": "unsolved mysteries"}
+
+          def api(p, **params):
+              params["key"] = key
+              with urllib.request.urlopen(f"https://www.googleapis.com/youtube/v3/{p}?"
+                                          + urllib.parse.urlencode(params), timeout=30) as r:
+                  return json.load(r)
+
+          since = (now - timedelta(days=730)).strftime("%Y-%m-%dT%H:%M:%SZ")
+          out = {}
+          for rubric, term in terms.items():
+              found = api("search", part="id", q=f"{term} #shorts", type="video", videoDuration="short",
+                          order="viewCount", relevanceLanguage="en", publishedAfter=since, maxResults=25)
+              ids = [i["id"]["videoId"] for i in found.get("items", []) if i.get("id", {}).get("videoId")]
+              rows = []
+              if ids:
+                  for v in api("videos", part="snippet,statistics", id=",".join(ids)).get("items", []):
+                      n = int(v.get("statistics", {}).get("viewCount", 0))
+                      if n >= 1_000_000:
+                          rows.append((n, v["snippet"]["title"]))
+              rows.sort(reverse=True)
+              out[rubric] = [f"{t} — {n / 1e6:.1f}M views" for n, t in rows[:10]]
+          json.dump({"updated": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "rubrics": out},
+                    open(path, "w"), indent=2, ensure_ascii=False)
+          print({k: len(v) for k, v in out.items()})
+          EOF
+
       - name: Save
         run: |
           git config user.name "stats-bot"
