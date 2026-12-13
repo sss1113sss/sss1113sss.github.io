@@ -1,0 +1,47 @@
+name: Inspect a channel
+on:
+  workflow_dispatch:
+    inputs:
+      handle: {description: "channel handle without @", required: true}
+permissions:
+  contents: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch videos
+        env:
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          HANDLE: ${{ inputs.handle }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.parse
+          key, h = os.environ["YT_API_KEY"], os.environ["HANDLE"]
+          def api(p, **q):
+              q["key"] = key
+              return json.load(urllib.request.urlopen(f"https://www.googleapis.com/youtube/v3/{p}?" + urllib.parse.urlencode(q)))
+          ch = api("channels", part="snippet,statistics,contentDetails", forHandle="@" + h)["items"][0]
+          up = ch["contentDetails"]["relatedPlaylists"]["uploads"]
+          ids, tok = [], None
+          while len(ids) < 100:
+              r = api("playlistItems", part="contentDetails", playlistId=up, maxResults=50, **({"pageToken": tok} if tok else {}))
+              ids += [i["contentDetails"]["videoId"] for i in r["items"]]
+              tok = r.get("nextPageToken")
+              if not tok: break
+          vids = []
+          for i in range(0, len(ids), 50):
+              for v in api("videos", part="snippet,statistics,contentDetails", id=",".join(ids[i:i+50]))["items"]:
+                  vids.append({"id": v["id"], "title": v["snippet"]["title"], "published": v["snippet"]["publishedAt"],
+                               "duration": v["contentDetails"]["duration"], "views": int(v["statistics"].get("viewCount", 0)),
+                               "likes": int(v["statistics"].get("likeCount", 0)), "comments": int(v["statistics"].get("commentCount", 0)),
+                               "description": v["snippet"].get("description", "")[:400], "tags": v["snippet"].get("tags", [])[:15]})
+          out = {"channel": ch["snippet"]["title"], "description": ch["snippet"]["description"],
+                 "created": ch["snippet"]["publishedAt"], "stats": ch["statistics"], "videos": vids}
+          os.makedirs("stats/inspect", exist_ok=True)
+          json.dump(out, open(f"stats/inspect/{h}.json", "w"), ensure_ascii=False, indent=1)
+          print(len(vids), "videos")
+          PY
+      - run: |
+          git config user.name github-actions && git config user.email actions@github.com
+          git add stats/inspect && git commit -m "Inspect channel" && git pull --rebase origin main && git push
