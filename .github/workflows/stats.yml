@@ -95,7 +95,7 @@ jobs:
                    "body": "body myths debunked", "money": "money traps everyday",
                    "mind": "psychology tricks daily life",
                    "origins": "surprising origin of everyday things", "tech": "tech myths debunked",
-                   "stories": "true money story animated"}
+                   "stories": "business history story animated"}
 
           def api(p, **params):
               params["key"] = key
