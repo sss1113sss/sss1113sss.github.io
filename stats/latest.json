@@ -1,16 +1,24 @@
 {
-  "updated": "2026-12-21T00:44:48Z",
+  "updated": "2026-12-21T07:55:16Z",
   "channel": "Ollie Checks",
   "subscribers": 1,
-  "views": 2224,
-  "videos": 28,
+  "views": 2241,
+  "videos": 29,
   "recent": [
+    {
+      "id": "eJsgli9hM6k",
+      "title": "The $3,000 Bill That Costs $7,000 #Shorts",
+      "published": "2026-12-21T07:05:05Z",
+      "views": 0,
+      "likes": 0,
+      "comments": 0
+    },
     {
       "id": "__P-xAkVoys",
       "title": "Same $2,000, 3 Friends: The Safe One Lost Half #Shorts",
       "published": "2026-12-20T23:34:59Z",
-      "views": 8,
-      "likes": 1,
+      "views": 9,
+      "likes": 0,
       "comments": 0
     },
     {
@@ -41,7 +49,7 @@
       "id": "kfSbKzzhthw",
       "title": "3 Rejections That Cost Over $1 Trillion #Shorts",
       "published": "2026-12-19T19:03:05Z",
-      "views": 5,
+      "views": 6,
       "likes": 0,
       "comments": 0
     },
@@ -115,14 +123,6 @@
       "published": "2026-12-16T14:52:35Z",
       "views": 0,
       "likes": 0,
-      "comments": 0
-    },
-    {
-      "id": "HDs9WwneR7Y",
-      "title": "They rejected the Avengers to save $15 million #Shorts",
-      "published": "2026-12-15T23:40:31Z",
-      "views": 48,
-      "likes": 1,
       "comments": 0
     }
   ]
